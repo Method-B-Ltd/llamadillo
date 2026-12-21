@@ -1,0 +1,3 @@
+# Upstream llama.cpp tag (v<x.y.z> release or b<N> nightly) and Debian revision.
+LLAMA_VERSION=v1.1.1
+DEB_REVISION=1

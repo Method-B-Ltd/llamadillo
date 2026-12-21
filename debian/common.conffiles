@@ -1,0 +1,4 @@
+/etc/llamadillo/server.conf
+/etc/llamadillo/models.ini
+/etc/apparmor.d/llamadillo
+/etc/apparmor.d/usr.lib.llamadillo.llama

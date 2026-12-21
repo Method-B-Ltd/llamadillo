@@ -1,0 +1,22 @@
+# Depends stays single-line for lintian.
+Package: llamadillo-@BACKEND@
+Version: @DEB_VERSION@
+Architecture: @ARCH@
+Maintainer: Michael Mulqueen <mike@method-b.uk>
+Installed-Size: @INSTALLED_SIZE@
+Section: misc
+Priority: optional
+Homepage: https://github.com/ggml-org/llama.cpp
+Depends: llamadillo (= @DEB_VERSION@), @DEPENDS@
+Recommends: @RECOMMENDS@
+Suggests: @SUGGESTS@
+Provides: llamadillo-backend
+Conflicts: llamadillo-@BACKEND_OTHER@
+Replaces: llamadillo-@BACKEND_OTHER@
+Description: confined llama.cpp inference server -- @BACKEND@ backend
+ Repackaged upstream llama.cpp @LLAMA_VERSION@ (@LLAMA_BUILD@, @BACKEND_DESC@),
+ verified against the GitHub release asset sha256 digest.
+ .
+ Ships the llama-server, llama, and llama-quantize binaries under
+ /usr/lib/llamadillo (off PATH to avoid colliding with other packages),
+ together with the @BACKEND@ systemd device drop-in and AppArmor fragment.

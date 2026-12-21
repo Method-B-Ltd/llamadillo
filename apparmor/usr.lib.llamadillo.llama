@@ -1,0 +1,30 @@
+# Permissive profile for direct CLI invocation; protects package files and model store.
+
+abi <abi/4.0>,
+
+include <tunables/global>
+
+profile llamadillo-tools /usr/lib/llamadillo/{llama,llama-server,llama-quantize} flags=(attach_disconnected) {
+  include <abstractions/base>
+
+  capability,
+  network,
+  unix,
+  signal,
+  file,
+  ptrace (readby, tracedby),
+
+  audit deny /usr/lib/llamadillo/{,**} w,
+  audit deny /usr/lib/llamadillo/{,**} l,
+  audit deny /etc/llamadillo/{,**} w,
+  audit deny /etc/apparmor.d/{,**} w,
+  audit deny /{usr/,}lib/systemd/system/llamadillo.service w,
+  audit deny /var/lib/llamadillo/{,**} w,
+
+  deny /var/lib/llamadillo/.nv/{,**} w,
+
+  /usr/lib/llamadillo/{llama,llama-server,llama-quantize} mrix,
+  /usr/lib/llamadillo/*.so* mr,
+
+  include if exists <local/usr.lib.llamadillo.llama>
+}

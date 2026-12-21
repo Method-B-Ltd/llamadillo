@@ -1,0 +1,8 @@
+cache/
+stage/
+*.deb
+.fixtures/
+.venv/
+__pycache__/
+*.pyc
+.idea/

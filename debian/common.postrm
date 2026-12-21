@@ -1,0 +1,50 @@
+#!/bin/sh
+set -e
+
+LLAMADILLO_HOME=/var/lib/llamadillo
+
+case "$1" in
+remove)
+    if command -v apparmor_parser >/dev/null 2>&1 && aa-enabled --quiet 2>/dev/null; then
+        for prof in llamadillo usr.lib.llamadillo.llama; do
+            if [ -f "/etc/apparmor.d/$prof" ]; then
+                apparmor_parser -R "/etc/apparmor.d/$prof" 2>/dev/null || true
+            fi
+        done
+    fi
+
+    if [ -d /run/systemd/system ]; then
+        systemctl --system daemon-reload >/dev/null || true
+    fi
+    ;;
+
+purge)
+    deb-systemd-helper purge llamadillo.service >/dev/null || true
+    deb-systemd-helper unmask llamadillo.service >/dev/null || true
+
+    rm -rf /var/cache/llamadillo
+
+    for prof in llamadillo usr.lib.llamadillo.llama; do
+        [ -e "/etc/apparmor.d/$prof" ] && continue
+        rm -f "/etc/apparmor.d/disable/$prof" \
+              "/etc/apparmor.d/force-complain/$prof" \
+              "/etc/apparmor.d/local/$prof"
+        rm -f /var/cache/apparmor/*/"$prof"
+    done
+
+    rmdir /etc/llamadillo 2>/dev/null || true
+
+    if [ -d "$LLAMADILLO_HOME" ]; then
+        echo "Note: $LLAMADILLO_HOME and the llamadillo user were kept." >&2
+    fi
+    ;;
+
+upgrade | failed-upgrade | abort-install | abort-upgrade | disappear) ;;
+
+*)
+    echo "postrm called with unknown argument \`$1'" >&2
+    exit 1
+    ;;
+esac
+
+exit 0

@@ -1,0 +1,83 @@
+[Unit]
+Description=llama.cpp inference server (confined, router mode)
+Documentation=man:llamadillo.service(8)
+Documentation=man:llamadillo(1)
+Documentation=https://github.com/ggml-org/llama.cpp
+After=local-fs.target
+
+[Service]
+Type=exec
+ExecStart=/usr/lib/llamadillo/llama-server --models-preset /etc/llamadillo/models.ini
+EnvironmentFile=/etc/llamadillo/server.conf
+Restart=on-failure
+RestartSec=5s
+WorkingDirectory=/
+
+# Keep router alive if a worker is OOM-killed.
+OOMPolicy=continue
+
+User=llamadillo
+Group=llamadillo
+SupplementaryGroups=render video
+
+RuntimeDirectory=llamadillo
+RuntimeDirectoryMode=0750
+# Group write for Unix socket, execute for directory traversal.
+UMask=0007
+
+CacheDirectory=llamadillo llamadillo/models llamadillo/xdg
+CacheDirectoryMode=0750
+Environment=LLAMA_CACHE=/var/cache/llamadillo/models
+Environment=HOME=/var/lib/llamadillo
+Environment=XDG_CACHE_HOME=/var/cache/llamadillo/xdg
+
+AppArmorProfile=llamadillo
+
+ProtectSystem=strict
+ProtectHome=tmpfs
+PrivateTmp=yes
+PrivateMounts=yes
+ProtectProc=invisible
+
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectControlGroups=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RemoveIPC=yes
+KeyringMode=private
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+
+# RADV requires W^X at model load.
+MemoryDenyWriteExecute=no
+
+LimitCORE=0
+
+# Backend drop-in appends DeviceAllow= rules.
+DevicePolicy=closed
+
+# AF_NETLINK for libudev; AF_INET/AF_INET6 for router-worker loopback HTTP.
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+
+# Isolates unauthenticated loopback workers from host network.
+PrivateNetwork=yes
+
+# Fallback if a drop-in sets PrivateNetwork=no.
+IPAddressDeny=any
+IPAddressAllow=localhost
+
+# ggml requires @resources.
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @obsolete @cpu-emulation @debug @mount @swap @reboot @raw-io @module
+SystemCallErrorNumber=EPERM
+
+[Install]
+WantedBy=multi-user.target

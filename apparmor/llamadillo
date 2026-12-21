@@ -1,0 +1,66 @@
+# Applied via systemd AppArmorProfile=llamadillo.
+
+abi <abi/4.0>,
+
+include <tunables/global>
+
+profile llamadillo flags=(attach_disconnected) {
+  include <abstractions/base>
+  include <abstractions/openssl>
+  include <abstractions/dri-enumerate>
+  include <abstractions/dri-common>
+
+  include if exists <llamadillo.d/backend>
+
+  /usr/lib/llamadillo/llama-server  mrix,
+  /usr/lib/llamadillo/*.so*         mr,
+
+  # ggml scans WorkingDirectory (/) for libggml-*.so.
+  / r,
+
+  audit deny /usr/lib/llamadillo/{,**} w,
+  audit deny /usr/lib/llamadillo/{,**} l,
+
+  /etc/llamadillo/{,**} r,
+  audit deny /etc/llamadillo/{,**} w,
+  /var/lib/llamadillo/{,**} r,
+  audit deny /var/lib/llamadillo/{,**} w,
+
+  /var/cache/llamadillo/{,**} rwk,
+  /run/llamadillo/{,**} rw,
+
+  owner /tmp/{,**} rwk,
+  owner /dev/shm/{,**} rwk,
+
+  @{PROC}/cpuinfo r,
+  @{PROC}/meminfo r,
+  @{PROC}/stat r,
+  @{PROC}/sys/kernel/osrelease r,
+  @{PROC}/sys/vm/overcommit_memory r,
+  @{PROC}/sys/vm/max_map_count r,
+  @{PROC}/@{pid}/{maps,status,stat,cmdline} r,
+  @{PROC}/@{pid}/task/ r,
+  @{PROC}/@{pid}/task/@{tid}/comm rw,
+  @{PROC}/@{pid}/task/@{tid}/stat r,
+
+  /sys/devices/system/cpu/{,**} r,
+  /sys/devices/system/node/{,**} r,
+  /sys/devices/**/numa_node r,
+
+  unix (bind, listen, accept, connect, send, receive, getattr, getopt, setopt) type=stream,
+  network inet stream,
+  network inet6 stream,
+  # libudev DRM enumeration.
+  network netlink raw,
+
+  signal (send, receive) peer=llamadillo,
+  signal (receive) peer=unconfined,
+
+  audit deny @{HOME}/{,**} rwklx,
+  audit deny /root/{,**} rwklx,
+  audit deny /etc/apparmor.d/{,**} w,
+  audit deny /etc/systemd/{,**} w,
+  audit deny /{usr/,}lib/systemd/system/{,**} w,
+
+  include if exists <local/llamadillo>
+}

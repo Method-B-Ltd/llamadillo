@@ -1,0 +1,130 @@
+.TH LLAMADILLO 1 "2026-12-21" "llamadillo" "User Commands"
+.SH NAME
+llamadillo \- manage the llamadillo service and model store
+.SH SYNOPSIS
+.B llamadillo doctor
+.RI [ \-\-check | \-\-fix | \-\-preflight ]
+.RI [ \-\-socket " PATH" | \-\-url " URL" ]
+.br
+.B llamadillo import
+.RI [ \-\-keep ]
+.RI [ \-\-force ]
+.IR FILE " ..."
+.br
+.B llamadillo dump
+.RI [ \-\-all ]
+.RI [ \-\-list ]
+.RI [ \-\-raw ]
+.RI [ \-\-socket " PATH" | \-\-url " URL" ]
+.SH DESCRIPTION
+\fBllamadillo\fR manages \fBllamadillo.service\fR(8) and its model store.
+For upstream CLI commands (\fBcli\fR, \fBdownload\fR, \fBquantize\fR), run
+\fI/usr/lib/llamadillo/llama\fR directly.
+.SH COMMANDS
+.SS doctor
+Checks the service, AppArmor confinement, GPU visibility, model store
+permissions, and served models. Run with \fBsudo\fR for a complete check.
+.PP
+In a terminal, prompts before repairing model store permissions; otherwise
+behaves as \fB\-\-check\fR.
+.TP
+.B \-\-check
+Report only; exit 4 if problems are found.
+.TP
+.B \-\-fix
+Repair model store permissions without prompting.
+.TP
+.B \-\-preflight
+Check GPU driver and runtime prerequisites only.
+.SS import
+Moves \fI.gguf\fR files into \fI/var/lib/llamadillo/models\fR with the
+required ownership and permissions (requires root).
+.TP
+.B \-\-keep
+Copy instead of moving.
+.TP
+.B \-\-force
+Overwrite existing files and skip GGUF header and free\-space checks.
+.SS dump
+Prints running model presets as INI for \fI/etc/llamadillo/models.ini\fR.
+Keep each \fB[section]\fR name equal to the model id so discovered files are
+not served twice.
+.TP
+.B \-\-all
+Include models already defined in \fImodels.ini\fR.
+.TP
+.B \-\-list
+List model ids and sources.
+.TP
+.B \-\-raw
+Keep internal router keys.
+.SH OPTIONS
+\fBdoctor\fR and \fBdump\fR accept the options below. If neither is given and
+the default socket is absent, endpoint settings and \fBLLAMA_API_KEY\fR are
+read from \fI/etc/llamadillo/server.conf\fR.
+.TP
+.BI \-\-socket " PATH"
+Unix socket to query (default: \fI/run/llamadillo/llama.sock\fR).
+.TP
+.BI \-\-url " URL"
+HTTP endpoint to query, e.g. \fIhttp://127.0.0.1:8080\fR.
+.SH EXAMPLES
+Import a model and restart:
+.PP
+.RS
+.nf
+sudo llamadillo import Model.gguf
+sudo systemctl restart llamadillo
+.fi
+.RE
+.PP
+Append discovered presets to \fImodels.ini\fR:
+.PP
+.RS
+.nf
+sudo llamadillo dump | sudo tee \-a /etc/llamadillo/models.ini
+.fi
+.RE
+.PP
+Non\-interactive health check:
+.PP
+.RS
+.nf
+sudo llamadillo doctor \-\-check
+.fi
+.RE
+.SH EXIT STATUS
+.TP
+.B 0
+OK.
+.TP
+.B 1
+Usage/environment error or incomplete \fBdoctor\fR run.
+.TP
+.B 2
+Service unreachable.
+.TP
+.B 3
+No models to print (\fBdump\fR).
+.TP
+.B 4
+Problems found (\fBdoctor\fR) or import failed (\fBimport\fR).
+.SH FILES
+.TP
+.I /etc/llamadillo/server.conf
+Service options (\fBLLAMA_ARG_*\fR).
+.TP
+.I /etc/llamadillo/models.ini
+Model presets.
+.TP
+.I /var/lib/llamadillo/models
+Model store.
+.TP
+.I /run/llamadillo/llama.sock
+Default Unix socket.
+.SH SEE ALSO
+.BR llamadillo.service (8),
+.BR systemctl (1),
+.BR apparmor.d (5)
+.SH AUTHOR
+Michael Mulqueen <mike@method\-b.uk>

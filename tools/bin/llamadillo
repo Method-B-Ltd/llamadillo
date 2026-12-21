@@ -1,0 +1,19 @@
+#!/usr/bin/python3
+"""Entry point for /usr/bin/llamadillo."""
+
+import os
+import sys
+
+_bin = os.path.dirname(os.path.realpath(__file__))
+_prefix = os.path.dirname(_bin)
+
+for _base in (os.path.join(_prefix, "share", "llamadillo"), _prefix):
+    if os.path.isdir(os.path.join(_base, "llamadillo")):
+        sys.path.insert(0, _base)
+        break
+else:
+    sys.exit(f"llamadillo: cannot find the llamadillo package next to {_bin}")
+
+from llamadillo.cli import main
+
+main()

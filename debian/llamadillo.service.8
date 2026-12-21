@@ -1,0 +1,71 @@
+.TH LLAMADILLO.SERVICE 8 "2026-12-21" "llamadillo" "System Administration"
+.SH NAME
+llamadillo.service \- confined llama.cpp inference server
+.SH SYNOPSIS
+.B systemctl
+.RI { start | stop | restart | status }
+.B llamadillo
+.SH DESCRIPTION
+\fBllamadillo.service\fR runs \fBllama\-server\fR in router mode as the
+\fBllamadillo\fR system user, confined with systemd and AppArmor (run
+\fBsystemctl cat llamadillo\fR for unit details). Upstream binaries live in
+\fI/usr/lib/llamadillo\fR, off \fBPATH\fR.
+.PP
+By default the service has no network access and listens on
+\fI/run/llamadillo/llama.sock\fR, accessible only to root and members of group
+\fBllamadillo\fR.
+.SH CONFIGURATION
+Global server options are set as \fBLLAMA_ARG_*\fR variables in
+\fI/etc/llamadillo/server.conf\fR (see
+\fB/usr/lib/llamadillo/llama\-server \-\-help\fR). Per\-model options live in
+\fI/etc/llamadillo/models.ini\fR under \fB[*]\fR (defaults) and per\-model
+sections.
+.PP
+With \fBLLAMA_ARG_MODELS_DIR\fR set (the default), every \fI.gguf\fR in
+\fI/var/lib/llamadillo/models\fR is served automatically under its filename
+stem.
+.SH EXAMPLES
+Grant yourself access to the socket and list models:
+.PP
+.RS
+.nf
+sudo adduser "$USER" llamadillo   # log out and back in
+curl \-\-unix\-socket /run/llamadillo/llama.sock http://localhost/v1/models
+.fi
+.RE
+.PP
+To expose loopback TCP instead, set \fBLLAMA_ARG_HOST=127.0.0.1\fR,
+\fBLLAMA_ARG_PORT=8080\fR, and \fBLLAMA_API_KEY\fR in
+\fI/etc/llamadillo/server.conf\fR, then run
+\fBsudo systemctl edit llamadillo\fR and add:
+.PP
+.RS
+.nf
+[Service]
+PrivateNetwork=no
+.fi
+.RE
+.SH FILES
+.TP
+.I /etc/llamadillo/server.conf
+Service options (\fBEnvironmentFile\fR).
+.TP
+.I /etc/llamadillo/models.ini
+Model presets.
+.TP
+.I /var/lib/llamadillo/models
+Model store. Add models with \fBllamadillo import\fR (avoid plain \fBmv\fR or
+\fBchmod \-R\fR).
+.TP
+.I /etc/apparmor.d/local/llamadillo
+Local AppArmor overrides.
+.SH DIAGNOSTICS
+Run \fBsudo llamadillo doctor\fR. If no GPU is visible to the service,
+\fBllama\-server\fR silently falls back to CPU.
+.SH SEE ALSO
+.BR llamadillo (1),
+.BR systemctl (1),
+.BR apparmor.d (5),
+.BR systemd.exec (5)
+.SH AUTHOR
+Michael Mulqueen <mike@method\-b.uk>

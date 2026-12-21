@@ -1,0 +1,23 @@
+# Multi-Arch: foreign required so arch-specific backends can depend on this arch:all package.
+# Depends stays single-line for lintian.
+Package: llamadillo
+Version: @DEB_VERSION@
+Architecture: all
+Multi-Arch: foreign
+Maintainer: Michael Mulqueen <mike@method-b.uk>
+Installed-Size: @INSTALLED_SIZE@
+Section: misc
+Priority: optional
+Homepage: https://github.com/ggml-org/llama.cpp
+Depends: adduser, apparmor (>= 4.0), systemd, init-system-helpers (>= 1.52), python3 (>= 3.9)
+Recommends: llamadillo-vulkan | llamadillo-cuda
+Description: confined llama.cpp inference server -- common files
+ Systemd service, AppArmor profiles, configuration, and administration CLI
+ for running upstream llama.cpp's llama-server in router mode as a dedicated
+ system user.
+ .
+ By default the service listens on a group-only Unix socket at
+ /run/llamadillo/llama.sock with a private network namespace, no capabilities,
+ and read-only access to the model store. Install llamadillo-vulkan or
+ llamadillo-cuda alongside this package to provide the server binaries and
+ GPU backend policy.

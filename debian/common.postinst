@@ -1,0 +1,71 @@
+#!/bin/sh
+set -e
+
+LLAMADILLO_HOME=/var/lib/llamadillo
+MODEL_STORE=$LLAMADILLO_HOME/models
+
+case "$1" in
+configure)
+    if ! getent group llamadillo >/dev/null; then
+        addgroup --system llamadillo
+    fi
+    if ! getent passwd llamadillo >/dev/null; then
+        adduser --system --ingroup llamadillo \
+                --home "$LLAMADILLO_HOME" --no-create-home \
+                --shell /usr/sbin/nologin \
+                --gecos "llama.cpp inference server" \
+                llamadillo
+    fi
+
+    if [ ! -d "$MODEL_STORE" ]; then
+        install -d -o root -g llamadillo -m 2750 "$LLAMADILLO_HOME"
+        install -d -o root -g llamadillo -m 2750 "$MODEL_STORE"
+    fi
+
+    if aa-enabled --quiet 2>/dev/null; then
+        apparmor_ok=yes
+    else
+        apparmor_ok=no
+        cat >&2 <<'EOM'
+warning: AppArmor is not enabled; llamadillo.service will run without MAC confinement.
+Check 'sudo aa-status' (kernel cmdline: apparmor=1 security=apparmor).
+EOM
+    fi
+
+    for prof in llamadillo usr.lib.llamadillo.llama; do
+        profile="/etc/apparmor.d/$prof"
+        [ -f "$profile" ] || continue
+
+        localprof="/etc/apparmor.d/local/$prof"
+        if [ ! -e "$localprof" ]; then
+            mkdir -p /etc/apparmor.d/local
+            install --mode 644 /dev/null "$localprof"
+        fi
+
+        if [ "$apparmor_ok" = yes ]; then
+            apparmor_parser -r -T -W "$profile" ||
+                echo "warning: failed to load $profile" >&2
+        fi
+    done
+
+    deb-systemd-helper unmask llamadillo.service >/dev/null || true
+    if deb-systemd-helper --quiet was-enabled llamadillo.service; then
+        deb-systemd-helper enable llamadillo.service >/dev/null || true
+    else
+        deb-systemd-helper update-state llamadillo.service >/dev/null || true
+    fi
+
+    if [ -d /run/systemd/system ]; then
+        systemctl --system daemon-reload >/dev/null || true
+    fi
+    ;;
+
+abort-upgrade | abort-remove | abort-deconfigure) ;;
+
+*)
+    echo "postinst called with unknown argument \`$1'" >&2
+    exit 1
+    ;;
+esac
+
+exit 0

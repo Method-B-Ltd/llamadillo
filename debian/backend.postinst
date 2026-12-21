@@ -1,0 +1,31 @@
+#!/bin/sh
+set -e
+
+case "$1" in
+configure)
+    if aa-enabled --quiet 2>/dev/null && [ -f /etc/apparmor.d/llamadillo ]; then
+        apparmor_parser -r -T -W /etc/apparmor.d/llamadillo ||
+            echo "warning: failed to reload llamadillo profile" >&2
+    fi
+
+    llamadillo doctor --preflight || true
+
+    if [ -d /run/systemd/system ]; then
+        systemctl --system daemon-reload >/dev/null || true
+        if [ -n "$2" ]; then
+            deb-systemd-invoke restart llamadillo.service >/dev/null || true
+        else
+            deb-systemd-invoke start llamadillo.service >/dev/null || true
+        fi
+    fi
+    ;;
+
+abort-upgrade | abort-remove | abort-deconfigure) ;;
+
+*)
+    echo "postinst called with unknown argument \`$1'" >&2
+    exit 1
+    ;;
+esac
+
+exit 0

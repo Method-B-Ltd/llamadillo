@@ -1,0 +1,30 @@
+#!/bin/sh
+set -e
+
+case "$1" in
+remove)
+    if [ -d /run/systemd/system ]; then
+        systemctl --system daemon-reload >/dev/null || true
+    fi
+
+    if command -v apparmor_parser >/dev/null 2>&1 && aa-enabled --quiet 2>/dev/null; then
+        if [ -f /etc/apparmor.d/llamadillo ]; then
+            apparmor_parser -r -T -W /etc/apparmor.d/llamadillo 2>/dev/null || true
+        fi
+    fi
+    ;;
+
+purge)
+    # Only remove if empty; another backend may now own the fragment.
+    rmdir /etc/apparmor.d/llamadillo.d 2>/dev/null || true
+    ;;
+
+upgrade | failed-upgrade | abort-install | abort-upgrade | disappear) ;;
+
+*)
+    echo "postrm called with unknown argument \`$1'" >&2
+    exit 1
+    ;;
+esac
+
+exit 0

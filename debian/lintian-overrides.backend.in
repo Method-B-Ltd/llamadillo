@@ -1,0 +1,8 @@
+# Upstream binaries are verified by sha256 and kept unstripped.
+@PKG@: unstripped-binary-or-object
+
+# Package-owned fragment shared across mutually exclusive backends; local edits go in local/llamadillo.
+@PKG@: file-in-etc-not-marked-as-conffile [etc/apparmor.d/llamadillo.d/backend]
+
+# Generated per build with no bug tracker.
+@PKG@: initial-upload-closes-no-bugs

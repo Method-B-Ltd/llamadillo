@@ -1,0 +1,22 @@
+# Included inside profile llamadillo by llamadillo-cuda.
+
+include <abstractions/nvidia>
+
+/dev/nvidia-uvm rw,
+
+unix (bind, listen, accept, connect, send, receive, getattr, shutdown) type=seqpacket addr="@cuda-uvmfd-*",
+unix (connect, send, receive) type=seqpacket peer=(addr="@cuda-uvmfd-*"),
+
+@{PROC}/devices r,
+@{PROC}/sys/vm/mmap_min_addr r,
+
+# Block setuid module loading.
+deny /usr/bin/nvidia-modprobe x,
+deny /dev/char/* wl,
+
+/usr/local/cuda*/ r,
+/usr/local/cuda*/** r,
+/usr/local/cuda*/**.so* mr,
+/etc/ld.so.conf.d/ r,
+/etc/ld.so.conf.d/*cuda*.conf r,
+/etc/ld.so.conf.d/*nvidia*.conf r,
