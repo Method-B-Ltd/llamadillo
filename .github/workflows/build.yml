@@ -1,0 +1,155 @@
+name: Build and release
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    container: ubuntu:26.04
+    steps:
+      - name: Install git
+        run: |
+          apt-get update -q
+          DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends \
+            git ca-certificates
+      - uses: actions/checkout@v7
+      - name: Install check dependencies
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends \
+            python3 apparmor
+      - name: Check Python scripts and CLI
+        run: |
+          python3 -m py_compile scripts/build.py tools/bin/llamadillo tools/llamadillo/*.py
+          PYTHONPATH=tools python3 -m llamadillo --help >/dev/null
+          python3 -c 'import scripts.build as b; pin, rev = b.read_version(); print(f"VERSION: {pin} (rev {rev})")'
+      - name: Check AppArmor profiles
+        run: |
+          apparmor_parser -QT -I apparmor -M /etc/apparmor.d/abi/4.0 apparmor/llamadillo
+          apparmor_parser -QT -I apparmor -M /etc/apparmor.d/abi/4.0 apparmor/usr.lib.llamadillo.llama
+
+  build:
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    container: ubuntu:26.04
+    steps:
+      - name: Install git
+        run: |
+          apt-get update -q
+          DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends \
+            git ca-certificates
+      - uses: actions/checkout@v7
+      - name: Install build dependencies
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends \
+            python3 dpkg-dev binutils libgomp1 libssl3t64 libstdc++6 libvulkan1 lintian
+      - name: Build packages
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          python3 scripts/build.py build
+          python3 scripts/build.py check
+      - name: Smoke-test installing built packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          arch="${{ matrix.arch }}"
+          common=(./llamadillo_*_all.deb)
+          backends=(./llamadillo-vulkan_*_"${arch}".deb ./llamadillo-cuda_*_"${arch}".deb)
+          [ "${#common[@]}" -eq 1 ] || { echo "expected 1 common .deb, got ${#common[@]}" >&2; exit 1; }
+          [ "${#backends[@]}" -ge 1 ] || { echo "expected at least 1 backend .deb for ${arch}" >&2; exit 1; }
+
+          first=1
+          for be in "${backends[@]}"; do
+            echo "==> testing install of $be"
+            if [ "$first" -eq 1 ]; then
+              DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends "${common[0]}" "$be"
+              first=0
+            else
+              DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends "$be"
+            fi
+            llamadillo --help >/dev/null
+            /usr/lib/llamadillo/llama-server --version
+            /usr/lib/llamadillo/llama licenses >/dev/null
+            apparmor_parser -QT -M /etc/apparmor.d/abi/4.0 /etc/apparmor.d/llamadillo
+            apparmor_parser -QT -M /etc/apparmor.d/abi/4.0 /etc/apparmor.d/usr.lib.llamadillo.llama
+          done
+      - name: Stage release artefacts
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          mv llamadillo-*_${{ matrix.arch }}.deb dist/
+          if [ "${{ matrix.arch }}" = amd64 ]; then
+            mv llamadillo_*_all.deb dist/
+          fi
+          ls -lh dist/
+      - uses: actions/upload-artifact@v7
+        with:
+          name: debs-${{ matrix.arch }}
+          path: dist/*.deb
+          if-no-files-found: error
+
+  package:
+    needs: [build]
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: debs-amd64
+          path: dist
+      - uses: actions/download-artifact@v8
+        with:
+          name: debs-arm64
+          path: dist
+      - name: Generate checksums
+        run: |
+          (cd dist && sha256sum -- *.deb > SHA256SUMS)
+          cat dist/SHA256SUMS
+      - uses: actions/upload-artifact@v7
+        with:
+          name: llamadillo-debs
+          path: |
+            dist/*.deb
+            dist/SHA256SUMS
+          if-no-files-found: error
+
+  release:
+    needs: [check, package]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: llamadillo-debs
+          path: dist
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/*.deb dist/SHA256SUMS \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "$GITHUB_REF_NAME" \
+            --generate-notes
