@@ -32,6 +32,8 @@ NIGHTLY_RE = re.compile(r"^b\d+$")
 OUT_OF_BAND_RE = re.compile(
     r"^(libcuda|libcudart|libcublas|libcublasLt|libnvidia-ml|libnvcuvid|libnvrtc|libnvidia-[a-z-]+)\.so"
 )
+# Vendored upstream licence notices reflected in debian/copyright.
+UPSTREAM_LICENSES = frozenset({"llama.cpp", "Wuffs", "cpp-httplib", "jsonhpp", "shaderc"})
 
 
 def die(msg):
@@ -289,6 +291,29 @@ def check_interface(tree):
         die("upstream build is missing expected interface names: " + ", ".join(missing))
 
 
+def check_licenses(tree):
+    """Verify upstream's embedded 'License for ...' notices match debian/copyright."""
+    targets = [tree / "llama", *sorted(tree.glob("libllama*.so*"))]
+    if len(targets) < 2:
+        die(f"no libllama* found in {tree}")
+    out = subprocess.check_output(["strings", "--", *(str(p) for p in targets)], text=True, errors="ignore")
+    found = set(re.findall(r"^License for (.+)$", out, flags=re.M))
+    if not found:
+        die("found no 'License for ...' notices in upstream binaries")
+    added = sorted(found - UPSTREAM_LICENSES)
+    removed = sorted(UPSTREAM_LICENSES - found)
+    if added or removed:
+        parts = []
+        if added:
+            parts.append("added: " + ", ".join(added))
+        if removed:
+            parts.append("removed: " + ", ".join(removed))
+        die(
+            "upstream vendored licences changed (" + "; ".join(parts)
+            + "); review and update debian/copyright and UPSTREAM_LICENSES"
+        )
+
+
 def shlibdeps(stage, arch, backend):
     libdir = stage / "usr/lib/llamadillo"
     all_entries = {p.name for p in libdir.iterdir()}
@@ -354,6 +379,7 @@ def backend_metadata(backend, arch, asset):
     if backend == "vulkan":
         return (
             "cuda",
+            "misc",
             "mesa-vulkan-drivers | vulkan-icd",
             "vulkan-tools",
             f"Vulkan build for {arch}",
@@ -366,7 +392,7 @@ def backend_metadata(backend, arch, asset):
         "12": "nvidia-driver-570 | nvidia-driver-580 | cuda-drivers | libcuda.so.1",
     }
     driver = drivers.get(major, "cuda-drivers | libcuda.so.1")
-    return ("vulkan", "", f"{driver}, {runtime}, nvidia-smi", f"CUDA {ver} build for {arch}")
+    return ("vulkan", "contrib/misc", "", f"{driver}, {runtime}, nvidia-smi", f"CUDA {ver} build for {arch}")
 
 
 def install_file(src, dst, mode):
@@ -498,6 +524,7 @@ def build_backend(backend, pin, rev, arch, cuda_series=""):
     if got_arch != arch:
         die(f"{asset} contains {got_arch} binaries, expected {arch}")
     check_interface(src)
+    check_licenses(src)
     deb_ver = deb_version(pin, rev, build, src)
 
     pkg_name = f"{PKG}-{backend}"
@@ -511,6 +538,8 @@ def build_backend(backend, pin, rev, arch, cuda_series=""):
     for exe in ("llama", "llama-server", "llama-quantize"):
         install_file(src / exe, libdir / exe, 0o755)
     for so in sorted(src.glob("*.so*")):
+        if OUT_OF_BAND_RE.match(so.name):
+            die(f"upstream archive unexpectedly bundles out-of-band library {so.name}")
         dst = libdir / so.name
         if so.is_symlink():
             os.symlink(os.readlink(so), dst)
@@ -535,7 +564,7 @@ def build_backend(backend, pin, rev, arch, cuda_series=""):
     install_file(ROOT / "debian/backend.postrm", stage / "DEBIAN/postrm", 0o755)
 
     depends = shlibdeps(stage, arch, backend)
-    other, recommends, suggests, bdesc = backend_metadata(backend, arch, asset)
+    other, section, recommends, suggests, bdesc = backend_metadata(backend, arch, asset)
     finish_deb(
         stage,
         deb_name,
@@ -545,6 +574,7 @@ def build_backend(backend, pin, rev, arch, cuda_series=""):
             "LLAMA_VERSION": pin,
             "LLAMA_BUILD": build,
             "ARCH": arch,
+            "SECTION": section,
             "BACKEND": backend,
             "BACKEND_OTHER": other,
             "BACKEND_DESC": bdesc,

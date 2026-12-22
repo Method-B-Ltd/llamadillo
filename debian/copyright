@@ -7,16 +7,42 @@ Comment: Repackages unmodified upstream llama.cpp release artefacts from
  and shared libraries under /usr/lib/llamadillo are upstream's; packaging,
  units, profiles, configuration, and the llamadillo CLI are original.
  .
- Upstream vendors third-party libraries into the binaries under permissive
- licences; run /usr/lib/llamadillo/llama licenses for the full list.
+ Upstream binaries vendor permissive third-party libraries (summarised below);
+ run /usr/lib/llamadillo/llama licenses for the verbatim notices embedded in
+ the shipped build, and refer to the upstream repository
+ (https://github.com/ggml-org/llama.cpp -- including LICENSE, licenses/, and
+ vendor/) at the packaged release tag as the authoritative source for all
+ upstream and third-party licence notices.
+ .
+ The llamadillo-cuda backend packages upstream binaries compiled with the
+ proprietary NVIDIA CUDA Toolkit (including Apache-2.0 with LLVM-exception
+ CCCL/NVTX headers). No NVIDIA runtime libraries (libcuda, libcudart,
+ libcublas, libcublasLt) are bundled; they must be installed separately on the
+ host.
 
 Files: *
 Copyright: 2023-2026 The ggml authors
-License: MIT
+           2023 The Wuffs Authors (Wuffs)
+           2017 yhirose (cpp-httplib)
+           2013-2025 Niels Lohmann (nlohmann/json)
+           2015 The Shaderc Authors (shaderc)
+           2015-2016 The Khronos Group Inc. (SPIRV-Tools)
+           2015-2016 Google Inc. (SPIRV-Tools)
+           2016 LunarG Inc. (SPIRV-Tools)
+License: MIT and Apache-2.0
 
 Files: debian/* systemd/* apparmor/* config/* examples/* tools/* tests/* scripts/* justfile VERSION
 Copyright: 2026 Method B Ltd <mike@method-b.uk>
 License: MIT
+
+License: Apache-2.0
+ Licensed under the Apache License, Version 2.0 (the "License");
+ you may not use this file except in compliance with the License.
+ You may obtain a copy of the License at
+ http://www.apache.org/licenses/LICENSE-2.0
+ .
+ On Debian systems, the complete text of the Apache License, Version 2.0
+ can be found in /usr/share/common-licenses/Apache-2.0.
 
 License: MIT
  Permission is hereby granted, free of charge, to any person obtaining a copy

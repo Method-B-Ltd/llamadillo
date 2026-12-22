@@ -25,5 +25,12 @@ This repository packages, but does not include, the llama.cpp binaries
 published by ggml-org (https://github.com/ggml-org/llama.cpp), which are
 Copyright (c) 2023-2026 The ggml authors and also MIT-licensed. Built packages
 contain those binaries; upstream vendors further permissive third-party code
-into them. Run `/usr/lib/llamadillo/llama licenses` for the list the shipped
-build reports. See debian/copyright for the per-file breakdown.
+into them. Run `/usr/lib/llamadillo/llama licenses` for the notices embedded in
+the shipped build, and refer to the upstream repository (including `LICENSE`,
+`licenses/`, and `vendor/`) at the packaged release tag as the authoritative
+source for upstream and third-party licensing.
+
+The `llamadillo-cuda` package repackages upstream binaries compiled with the
+proprietary NVIDIA CUDA Toolkit and requires the proprietary NVIDIA driver and
+CUDA runtime libraries on the host; none of those NVIDIA runtime libraries are
+bundled. See debian/copyright for the per-file breakdown.

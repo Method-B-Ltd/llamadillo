@@ -4,7 +4,7 @@ Version: @DEB_VERSION@
 Architecture: @ARCH@
 Maintainer: Michael Mulqueen <mike@method-b.uk>
 Installed-Size: @INSTALLED_SIZE@
-Section: misc
+Section: @SECTION@
 Priority: optional
 Homepage: https://github.com/ggml-org/llama.cpp
 Depends: llamadillo (= @DEB_VERSION@), @DEPENDS@
